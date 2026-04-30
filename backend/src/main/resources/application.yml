@@ -1,0 +1,32 @@
+spring:
+  application:
+    name: nexus-backend
+  datasource:
+    url: jdbc:sqlserver://localhost:1433;databaseName=nexus;encrypt=false;trustServerCertificate=true
+    username: sa
+    password: change_me
+    driver-class-name: com.microsoft.sqlserver.jdbc.SQLServerDriver
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true
+  jackson:
+    time-zone: UTC
+
+server:
+  port: 8080
+
+logging:
+  level:
+    root: INFO
+    org.springframework.security: INFO
+    org.hibernate.SQL: INFO
+
+security:
+  jwt:
+    secret: c3VwZXItc2VjdXJlLWtleS1yZXBsYWNlLWJlZm9yZS1wcm9kdWN0aW9uLWFuZC1rZWVwLWl0LWxvbmc=
+    access-token-ttl-seconds: 86400
+    refresh-token-ttl-seconds: 604800
