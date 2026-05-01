@@ -1,75 +1,67 @@
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Mail, Phone, Search, Star, Trash2, UserRoundPlus } from "lucide-react";
+import { createContact, deleteContact, getContacts, toggleFavorite } from "../api/contacts";
 
-type Contact = {
-  id: number;
-  firstName: string;
-  lastName: string;
-  company?: string;
-  jobTitle?: string;
-  emails: Array<{ label: string; value: string }>;
-  phones: Array<{ label: string; value: string }>;
-  isFavorite?: boolean;
-};
-
-const CONTACTS: Contact[] = [
-  {
-    id: 1,
-    firstName: "John",
-    lastName: "Smith",
-    company: "Acme Corp",
-    jobTitle: "Senior Engineer",
-    emails: [
-      { label: "WORK", value: "john@acme.com" },
-      { label: "PERSONAL", value: "john.smith@gmail.com" },
-    ],
-    phones: [{ label: "WORK", value: "+1 530-957-6934" }],
-    isFavorite: true,
-  },
-  {
-    id: 2,
-    firstName: "Maya",
-    lastName: "Patel",
-    company: "Nexa Studio",
-    jobTitle: "Product Designer",
-    emails: [{ label: "WORK", value: "maya@nexa.studio" }],
-    phones: [{ label: "MOBILE", value: "+44 7700 900123" }],
-  },
-  {
-    id: 3,
-    firstName: "Aditya",
-    lastName: "Sharma",
-    company: "Vertex Systems",
-    jobTitle: "Tech Lead",
-    emails: [{ label: "WORK", value: "aditya@vertex.io" }],
-    phones: [{ label: "MOBILE", value: "+91 98765 43210" }],
-  },
-];
-
-function initials(firstName: string, lastName: string) {
+function initials(firstName: string, lastName?: string) {
   return `${firstName[0] ?? ""}${lastName[0] ?? ""}`.toUpperCase();
 }
 
 export default function ContactsPage() {
+  const queryClient = useQueryClient();
   const [query, setQuery] = useState("");
-  const [selectedId, setSelectedId] = useState<number | null>(CONTACTS[0]?.id ?? null);
+  const [page, setPage] = useState(0);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
 
-  const filteredContacts = useMemo(() => {
-    const normalized = query.trim().toLowerCase();
-    if (!normalized) return CONTACTS;
-    return CONTACTS.filter((contact) => {
-      const fullName = `${contact.firstName} ${contact.lastName}`.toLowerCase();
-      const company = contact.company?.toLowerCase() ?? "";
-      const email = contact.emails.some((item) => item.value.toLowerCase().includes(normalized));
-      const phone = contact.phones.some((item) => item.value.toLowerCase().includes(normalized));
-      return (
-        fullName.includes(normalized) ||
-        company.includes(normalized) ||
-        email ||
-        phone
-      );
-    });
+  const contactsQuery = useQuery({
+    queryKey: ["contacts", page, query],
+    queryFn: () => getContacts({ page, size: 10, search: query || undefined }),
+  });
+
+  const createMutation = useMutation({
+    mutationFn: () =>
+      createContact({
+        firstName: "New",
+        lastName: "Contact",
+        company: "Nexus",
+        jobTitle: "Add details",
+        favorite: false,
+        emailAddresses: [],
+        phoneNumbers: [],
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["contacts"] });
+    },
+  });
+
+  const favoriteMutation = useMutation({
+    mutationFn: (id: number) => toggleFavorite(id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["contacts"] }),
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: number) => deleteContact(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["contacts"] });
+      setSelectedId(null);
+    },
+  });
+
+  const filteredContacts = contactsQuery.data?.contacts ?? [];
+
+  useEffect(() => {
+    setPage(0);
   }, [query]);
+
+  useEffect(() => {
+    if (!filteredContacts.length) {
+      setSelectedId(null);
+      return;
+    }
+    if (!filteredContacts.some((c) => c.id === selectedId)) {
+      setSelectedId(filteredContacts[0].id);
+    }
+  }, [filteredContacts, selectedId]);
 
   const selectedContact = filteredContacts.find((item) => item.id === selectedId) ?? null;
 
@@ -79,9 +71,9 @@ export default function ContactsPage() {
         <header className="contacts-list-header">
           <div>
             <h2 className="page-title contacts-title">Contacts</h2>
-            <p className="contacts-count">{filteredContacts.length} total</p>
+            <p className="contacts-count">{contactsQuery.data?.totalElements ?? 0} total</p>
           </div>
-          <button type="button" className="btn-primary">
+          <button type="button" className="btn-primary" onClick={() => createMutation.mutate()}>
             <UserRoundPlus size={16} />
             New
           </button>
@@ -99,6 +91,11 @@ export default function ContactsPage() {
         </label>
 
         <div className="contact-list-scroll">
+          {contactsQuery.isLoading ? (
+            <div className="empty-state">
+              <p className="empty-state-title">Loading contacts...</p>
+            </div>
+          ) : null}
           {filteredContacts.length === 0 ? (
             <div className="empty-state">
               <p className="empty-state-title">No results found</p>
@@ -116,10 +113,23 @@ export default function ContactsPage() {
                 <div className="contact-copy">
                   <div className="contact-name-row">
                     <p className="contact-name">{contact.firstName} {contact.lastName}</p>
-                    {contact.isFavorite ? <Star size={14} className="contact-star" fill="currentColor" /> : null}
+                    <button
+                      type="button"
+                      className="icon-btn"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        favoriteMutation.mutate(contact.id);
+                      }}
+                    >
+                      <Star
+                        size={14}
+                        className="contact-star"
+                        fill={contact.favorite ? "currentColor" : "none"}
+                      />
+                    </button>
                   </div>
                   <p className="contact-meta">{contact.company ?? "No company"}{contact.jobTitle ? `, ${contact.jobTitle}` : ""}</p>
-                  <p className="contact-meta mono">{contact.emails[0]?.value}</p>
+                  <p className="contact-meta mono">{contact.emailAddresses[0]?.value}</p>
                 </div>
               </button>
             ))
@@ -146,15 +156,15 @@ export default function ContactsPage() {
 
             <div className="detail-section">
               <p className="detail-section-title">Contact Info</p>
-              {selectedContact.phones.map((phone) => (
-                <div key={phone.value} className="detail-row">
+              {selectedContact.phoneNumbers.map((phone) => (
+                <div key={`${phone.label}-${phone.value}`} className="detail-row">
                   <Phone size={16} />
                   <span className="mono">{phone.value}</span>
                   <span className="tag">{phone.label}</span>
                 </div>
               ))}
-              {selectedContact.emails.map((email) => (
-                <div key={email.value} className="detail-row">
+              {selectedContact.emailAddresses.map((email) => (
+                <div key={`${email.label}-${email.value}`} className="detail-row">
                   <Mail size={16} />
                   <span className="mono">{email.value}</span>
                   <span className="tag">{email.label}</span>
@@ -164,7 +174,11 @@ export default function ContactsPage() {
 
             <div className="detail-actions">
               <button type="button" className="btn-primary">Edit Contact</button>
-              <button type="button" className="btn-danger-text">
+              <button
+                type="button"
+                className="btn-danger-text"
+                onClick={() => selectedContact && deleteMutation.mutate(selectedContact.id)}
+              >
                 <Trash2 size={14} />
                 Delete
               </button>
@@ -176,6 +190,27 @@ export default function ContactsPage() {
             <p className="empty-state-text">Choose a contact from the list to see details.</p>
           </div>
         )}
+      </div>
+      <div className="contacts-pagination">
+        <button
+          type="button"
+          className="btn-secondary"
+          onClick={() => setPage((prev) => Math.max(prev - 1, 0))}
+          disabled={page === 0}
+        >
+          Previous
+        </button>
+        <span className="page-indicator">
+          Page {(contactsQuery.data?.currentPage ?? 0) + 1} of {Math.max(contactsQuery.data?.totalPages ?? 1, 1)}
+        </span>
+        <button
+          type="button"
+          className="btn-secondary"
+          onClick={() => setPage((prev) => prev + 1)}
+          disabled={Boolean(contactsQuery.data && page + 1 >= contactsQuery.data.totalPages)}
+        >
+          Next
+        </button>
       </div>
     </section>
   );

@@ -380,6 +380,16 @@ body,
   gap: 8px;
 }
 
+.icon-btn {
+  border: none;
+  background: transparent;
+  color: inherit;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+}
+
 .contact-name {
   margin: 0;
 }
@@ -521,6 +531,22 @@ body,
 
 .profile-section {
   margin-top: 22px;
+}
+
+.contacts-pagination {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 12px;
+  border-top: 1px solid var(--border-subtle);
+  background: var(--bg-raised);
+}
+
+.page-indicator {
+  color: var(--text-secondary);
+  font-size: 13px;
 }
 
 @media (max-width: 980px) {

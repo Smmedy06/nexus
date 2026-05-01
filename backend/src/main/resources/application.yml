@@ -1,11 +1,13 @@
 spring:
   application:
     name: nexus-backend
+  profiles:
+    active: dev
   datasource:
-    url: jdbc:sqlserver://localhost:1433;databaseName=nexus;encrypt=false;trustServerCertificate=true
-    username: sa
-    password: change_me
-    driver-class-name: com.microsoft.sqlserver.jdbc.SQLServerDriver
+    url: jdbc:mysql://localhost:3306/nexus?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+    username: root
+    password: smmedy06@
+    driver-class-name: com.mysql.cj.jdbc.Driver
   jpa:
     hibernate:
       ddl-auto: update
